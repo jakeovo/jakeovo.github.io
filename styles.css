@@ -2467,6 +2467,46 @@ body {
   color: var(--text-secondary);
 }
 
+.mode-plan-strip .select-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.ts-copy-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.ts-copy-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 140ms;
+}
+
+.ts-copy-btn:hover {
+  color: var(--text-primary);
+}
+
+.ts-copy-btn.active {
+  background: var(--gold-soft);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
 .mode-plan-name {
   font-weight: 700;
   color: var(--text-primary);

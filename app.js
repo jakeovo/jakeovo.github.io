@@ -14,13 +14,13 @@ import {
   generatePlanFromSpec,
   formatMoney,
   formatNum,
-} from './engine.js?v=15';
+} from './engine.js?v=16';
 import {
   STORAGE_KEY,
   PREFS_KEY,
   createBlankSpec,
   createBuiltinPlans,
-} from './presets.js?v=15';
+} from './presets.js?v=16';
 
 const DRAFT_SPEC_KEY = 'pf_cfd_draft_spec_v1';
 const LEGS_KEY = 'pf_cfd_hedge_legs_v2';
@@ -77,8 +77,9 @@ function loadPlans() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Backfill spec, activationFee, and migrate old BoxcarFlex pack-total spec.buyPrice -> unit price
-        return parsed.map((p) => {
+        const existingIds = new Set(parsed.map((p) => p.id));
+        const missingBuiltins = builtins.filter((b) => !existingIds.has(b.id));
+        const migrated = parsed.map((p) => {
           const matchedBuiltin = builtins.find((b) => b.id === p.id);
           let spec = p.spec || matchedBuiltin?.spec || extractSpecFromPlan(p);
           if (
@@ -90,10 +91,12 @@ function loadPlans() {
           }
           return {
             activationFee: 0,
+            copyCount: matchedBuiltin?.copyCount || 1,
             ...p,
             spec,
           };
         });
+        return missingBuiltins.length > 0 ? [...missingBuiltins, ...migrated] : migrated;
       }
     }
   } catch {
@@ -248,11 +251,17 @@ const initialSource =
     ? savedPrefs.activeSource
     : '__draft__';
 
+const TOPSTEP_COPY_IDS = ['preset-topstep-150k', 'preset-topstep-150k-2x', 'preset-topstep-150k-3x'];
+
 const initialCalcPlanId =
-  savedPrefs.calcPlanId &&
-  (savedPrefs.calcPlanId === '__draft__' || loadedPlans.some((p) => p.id === savedPrefs.calcPlanId))
-    ? savedPrefs.calcPlanId
-    : loadedPlans[0]?.id || '__draft__';
+  !savedPrefs.tsCopyDefaultMigrated &&
+  (!savedPrefs.calcPlanId || savedPrefs.calcPlanId === 'preset-topstep-150k')
+    ? 'preset-topstep-150k-2x'
+    : savedPrefs.calcPlanId &&
+        (savedPrefs.calcPlanId === '__draft__' ||
+          loadedPlans.some((p) => p.id === savedPrefs.calcPlanId))
+      ? savedPrefs.calcPlanId
+      : 'preset-topstep-150k-2x';
 
 const state = {
   activeTab: 'plan', // 'plan' | 'calc' | 'preview'
@@ -267,7 +276,7 @@ const state = {
     spread: false,
   },
 
-  // Tab 2: 计算模式 (独立选计划，不与 Tab 1 绑定)
+  // Tab 2: 计算模式 (独立选计划，默认 Topstep 2号复制)
   calcPlanId: initialCalcPlanId,
   calcMode: savedPrefs.calcMode === 'daily' ? 'daily' : 'round', // 'round' | 'daily'
   selectedRoundId: savedPrefs.selectedRoundId || '',
@@ -381,6 +390,7 @@ const el = {
 
   // Tab 2: 计算模式
   calcPlanSelect: document.getElementById('calc-plan-select'),
+  calcTsCopySwitch: document.getElementById('calc-ts-copy-switch'),
   calcResetOverride: document.getElementById('calc-reset-override'),
   calcModePills: document.getElementById('calc-mode-pills'),
   calcEmptyGuide: document.getElementById('calc-empty-guide'),
@@ -540,6 +550,7 @@ function persistPrefs() {
   savePrefs({
     activeSource: state.activeSource,
     calcPlanId: state.calcPlanId,
+    tsCopyDefaultMigrated: true,
     calcMode: state.calcMode,
     selectedRoundId: state.selectedRoundId,
     direction: state.direction,
@@ -1098,6 +1109,14 @@ function renderCalcModeBar() {
   renderCalcPlanSelect();
   const plan = resolvePlanForSource(state.calcPlanId);
 
+  const isTopstepCopy = TOPSTEP_COPY_IDS.includes(state.calcPlanId);
+  el.calcTsCopySwitch.classList.toggle('hidden', !isTopstepCopy);
+  if (isTopstepCopy) {
+    el.calcTsCopySwitch.querySelectorAll('.ts-copy-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tsPlan === state.calcPlanId);
+    });
+  }
+
   const showReset = state.calcMode === 'round' && Boolean(plan) && state.isCustomOverride;
   el.calcResetOverride.classList.toggle('hidden', !showReset);
 
@@ -1191,11 +1210,14 @@ function renderOrderOutputs() {
   lastOrderResult = orderRes;
 
   const activeCalcPlan = resolvePlanForSource(state.calcPlanId);
+  const copyCount = Math.max(1, Math.round(Number(activeCalcPlan?.copyCount) || 1));
   const packCount = Math.max(1, Math.round(Number(activeCalcPlan?.packCount) || 1));
   const matchedRound = activeCalcPlan?.rounds?.find((r) => r.id === state.selectedRoundId);
   const roundStage = matchedRound?.stage || state.calcParams.stage || 'exam';
   const pfPosText = matchedRound ? ` · ${matchedRound.qty} ${matchedRound.contract}` : '';
-  if (packCount > 1 && roundStage === 'exam') {
+  if (copyCount > 1) {
+    el.outLotsAcctHint.textContent = `对应 ${copyCount} 个账号（全程复制${pfPosText}）`;
+  } else if (packCount > 1 && roundStage === 'exam') {
     el.outLotsAcctHint.textContent = `对应 ${packCount} 个账号（跟单合计${pfPosText}）`;
   } else if (packCount > 1) {
     el.outLotsAcctHint.textContent = `对应 1 个账号（已拆单${pfPosText}）`;
@@ -2309,6 +2331,27 @@ el.btnSavePlan.addEventListener('click', () => {
 el.calcPlanSelect.addEventListener('change', (e) => {
   state.calcPlanId = e.target.value;
   state.selectedRoundId = '';
+  state.isCustomOverride = false;
+  syncCalculatorFromActive(true);
+  persistPrefs();
+  renderCalcTab();
+});
+
+el.calcTsCopySwitch.addEventListener('click', (e) => {
+  const btn = e.target.closest('.ts-copy-btn[data-ts-plan]');
+  if (!btn) return;
+  const targetPlanId = btn.dataset.tsPlan;
+  if (targetPlanId === state.calcPlanId || !getPlanById(targetPlanId)) return;
+
+  // 尽量保持当前所在阶段（例如都在 考试 Day 2 或 出金冲目标）
+  const prevRoundSuffix = String(state.selectedRoundId || '').replace(/^ts(?:2x|3x)?-/, '');
+  const targetPlan = getPlanById(targetPlanId);
+  const matchedTargetRound = prevRoundSuffix
+    ? targetPlan.rounds.find((r) => r.id.endsWith(`-${prevRoundSuffix}`))
+    : null;
+
+  state.calcPlanId = targetPlanId;
+  state.selectedRoundId = matchedTargetRound ? matchedTargetRound.id : '';
   state.isCustomOverride = false;
   syncCalculatorFromActive(true);
   persistPrefs();

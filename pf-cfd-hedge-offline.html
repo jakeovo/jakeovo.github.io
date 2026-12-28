@@ -2487,6 +2487,46 @@ body {
   color: var(--text-secondary);
 }
 
+.mode-plan-strip .select-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.ts-copy-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.ts-copy-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 140ms;
+}
+
+.ts-copy-btn:hover {
+  color: var(--text-primary);
+}
+
+.ts-copy-btn.active {
+  background: var(--gold-soft);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
 .mode-plan-name {
   font-weight: 700;
   color: var(--text-primary);
@@ -3464,6 +3504,11 @@ body {
                 class="select-control"
                 aria-label="选择计算模式使用的计划"
               ></select>
+              <div id="calc-ts-copy-switch" class="ts-copy-switch hidden" role="group" aria-label="切换 Topstep 复制号数">
+                <button type="button" class="ts-copy-btn" data-ts-plan="preset-topstep-150k">1号</button>
+                <button type="button" class="ts-copy-btn active" data-ts-plan="preset-topstep-150k-2x">2号</button>
+                <button type="button" class="ts-copy-btn" data-ts-plan="preset-topstep-150k-3x">3号</button>
+              </div>
               <button id="calc-reset-override" type="button" class="btn btn-ghost hidden">
                 恢复默认
               </button>
@@ -5259,125 +5304,142 @@ function createBlankSpec() {
   };
 }
 
-function createBuiltinPlans() {
-  return [
-    {
-      id: 'preset-topstep-150k',
-      name: 'Topstep 150K',
-      tag: '含 2 次 $829 重置',
-      isBuiltin: true,
+function createTopstepCopyPlan(n) {
+  const isSingle = n === 1;
+  const id = isSingle ? 'preset-topstep-150k' : `preset-topstep-150k-${n}x`;
+  const name = isSingle ? 'Topstep 150K · 单号' : `Topstep 150K · ${n}号复制`;
+  const tag = isSingle
+    ? '含 2 次 $829 重置'
+    : `全程复制 · 含 2 次 $${(829 * n).toLocaleString('en-US')} 重置`;
+  const prefix = isSingle ? 'ts' : `ts${n}x`;
+  const targetBal = 9400 * n;
+  const targetLabel = `$${targetBal.toLocaleString('en-US')}`;
+
+  return {
+    id,
+    name,
+    tag,
+    isBuiltin: true,
+    copyCount: n,
+    buyPrice: 229 * n,
+    discountPct: 0,
+    packCount: 1, // 全程不拆单，考到出金一起复制
+    activationFee: 0,
+    resetCount: 2,
+    resetFee: 829 * n,
+    initialFundedBalance: 0,
+    spec: {
+      name,
       buyPrice: 229,
       discountPct: 0,
-      packCount: 1,
+      packCount: n,
       activationFee: 0,
+      consistency: 50,
+      drawdown: 4500,
+      payoutDrawdown: '',
+      examTarget: 9000,
+      examContract: 'NQ',
+      examQty: 3,
+      payoutTarget: 9400,
+      payoutContract: 'NQ',
+      payoutQty: 3,
       resetCount: 2,
       resetFee: 829,
-      initialFundedBalance: 0,
-      spec: {
-        name: 'Topstep 150K',
-        buyPrice: 229,
-        discountPct: 0,
-        packCount: 1,
-        activationFee: 0,
-        consistency: 50,
-        drawdown: 4500,
-        payoutDrawdown: '',
-        examTarget: 9000,
-        examContract: 'NQ',
-        examQty: 3,
-        payoutTarget: 9400,
-        payoutContract: 'NQ',
-        payoutQty: 3,
-        resetCount: 2,
-        resetFee: 829,
-        examSpread: 1.5,
-        dailySpread: 1.0,
-      },
-      rounds: [
-        {
-          id: 'ts-exam-1',
-          label: '考试 Day 1',
-          stage: 'exam',
-          contract: 'NQ',
-          qty: 3,
-          pfSlPts: 75,
-          pfTpPts: 75.5,
-          spread: 1.5,
-          autoBalanceSl: false,
-        },
-        {
-          id: 'ts-exam-2',
-          label: '考试 Day 2',
-          stage: 'exam',
-          contract: 'NQ',
-          qty: 3,
-          pfSlPts: 75,
-          pfTpPts: 75,
-          spread: 1.5,
-          autoBalanceSl: false,
-        },
-        {
-          id: 'ts-payout',
-          label: '出金冲 $9,400',
-          stage: 'payout',
-          contract: 'NQ',
-          qty: 3,
-          pfSlPts: 75,
-          pfTpPts: 157,
-          spread: 1.5,
-          autoBalanceSl: false,
-          targetBalanceAfter: 9400,
-        },
-        {
-          id: 'ts-daily-1',
-          label: '日盈 Day 1',
-          stage: 'daily',
-          contract: 'MNQ',
-          qty: 3,
-          pfSlPts: 1566.67,
-          pfTpPts: 27,
-          spread: 1.0,
-          autoBalanceSl: true,
-          dailyNetProfit: 159,
-        },
-        {
-          id: 'ts-daily-2',
-          label: '日盈 Day 2',
-          stage: 'daily',
-          contract: 'MNQ',
-          qty: 3,
-          pfSlPts: 1593.17,
-          pfTpPts: 27,
-          spread: 1.0,
-          autoBalanceSl: true,
-          dailyNetProfit: 159,
-        },
-        {
-          id: 'ts-daily-3',
-          label: '日盈 Day 3',
-          stage: 'daily',
-          contract: 'MNQ',
-          qty: 3,
-          pfSlPts: 1619.67,
-          pfTpPts: 27,
-          spread: 1.0,
-          autoBalanceSl: true,
-          dailyNetProfit: 159,
-        },
-        {
-          id: 'ts-daily-4',
-          label: '日盈 Day 4',
-          stage: 'daily',
-          contract: 'MNQ',
-          qty: 3,
-          pfSlPts: 1646.17,
-          pfTpPts: 27,
-          spread: 1.0,
-          autoBalanceSl: true,
-          dailyNetProfit: 159,
-        },
-      ],
+      examSpread: 1.5,
+      dailySpread: 1.0,
     },
+    rounds: [
+      {
+        id: `${prefix}-exam-1`,
+        label: '考试 Day 1',
+        stage: 'exam',
+        contract: 'NQ',
+        qty: 3 * n,
+        pfSlPts: 75,
+        pfTpPts: 75.5,
+        spread: 1.5,
+        autoBalanceSl: false,
+      },
+      {
+        id: `${prefix}-exam-2`,
+        label: '考试 Day 2',
+        stage: 'exam',
+        contract: 'NQ',
+        qty: 3 * n,
+        pfSlPts: 75,
+        pfTpPts: 75,
+        spread: 1.5,
+        autoBalanceSl: false,
+      },
+      {
+        id: `${prefix}-payout`,
+        label: `出金冲 ${targetLabel}`,
+        stage: 'payout',
+        contract: 'NQ',
+        qty: 3 * n,
+        pfSlPts: 75,
+        pfTpPts: 157,
+        spread: 1.5,
+        autoBalanceSl: false,
+        targetBalanceAfter: targetBal,
+      },
+      {
+        id: `${prefix}-daily-1`,
+        label: '日盈 Day 1',
+        stage: 'daily',
+        contract: 'MNQ',
+        qty: 3 * n,
+        pfSlPts: 1566.67,
+        pfTpPts: 27,
+        spread: 1.0,
+        autoBalanceSl: true,
+        dailyNetProfit: 159 * n,
+      },
+      {
+        id: `${prefix}-daily-2`,
+        label: '日盈 Day 2',
+        stage: 'daily',
+        contract: 'MNQ',
+        qty: 3 * n,
+        pfSlPts: 1593.17,
+        pfTpPts: 27,
+        spread: 1.0,
+        autoBalanceSl: true,
+        dailyNetProfit: 159 * n,
+      },
+      {
+        id: `${prefix}-daily-3`,
+        label: '日盈 Day 3',
+        stage: 'daily',
+        contract: 'MNQ',
+        qty: 3 * n,
+        pfSlPts: 1619.67,
+        pfTpPts: 27,
+        spread: 1.0,
+        autoBalanceSl: true,
+        dailyNetProfit: 159 * n,
+      },
+      {
+        id: `${prefix}-daily-4`,
+        label: '日盈 Day 4',
+        stage: 'daily',
+        contract: 'MNQ',
+        qty: 3 * n,
+        pfSlPts: 1646.17,
+        pfTpPts: 27,
+        spread: 1.0,
+        autoBalanceSl: true,
+        dailyNetProfit: 159 * n,
+      },
+    ],
+  };
+}
+
+function createBuiltinPlans() {
+  return [
+    createTopstepCopyPlan(2),
+    createTopstepCopyPlan(3),
+    createTopstepCopyPlan(1),
     {
       id: 'preset-boxcarflex-50k',
       name: 'BoxcarFlex 50K',
@@ -5609,8 +5671,9 @@ function loadPlans() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Backfill spec, activationFee, and migrate old BoxcarFlex pack-total spec.buyPrice -> unit price
-        return parsed.map((p) => {
+        const existingIds = new Set(parsed.map((p) => p.id));
+        const missingBuiltins = builtins.filter((b) => !existingIds.has(b.id));
+        const migrated = parsed.map((p) => {
           const matchedBuiltin = builtins.find((b) => b.id === p.id);
           let spec = p.spec || matchedBuiltin?.spec || extractSpecFromPlan(p);
           if (
@@ -5622,10 +5685,12 @@ function loadPlans() {
           }
           return {
             activationFee: 0,
+            copyCount: matchedBuiltin?.copyCount || 1,
             ...p,
             spec,
           };
         });
+        return missingBuiltins.length > 0 ? [...missingBuiltins, ...migrated] : migrated;
       }
     }
   } catch {
@@ -5780,11 +5845,17 @@ const initialSource =
     ? savedPrefs.activeSource
     : '__draft__';
 
+const TOPSTEP_COPY_IDS = ['preset-topstep-150k', 'preset-topstep-150k-2x', 'preset-topstep-150k-3x'];
+
 const initialCalcPlanId =
-  savedPrefs.calcPlanId &&
-  (savedPrefs.calcPlanId === '__draft__' || loadedPlans.some((p) => p.id === savedPrefs.calcPlanId))
-    ? savedPrefs.calcPlanId
-    : loadedPlans[0]?.id || '__draft__';
+  !savedPrefs.tsCopyDefaultMigrated &&
+  (!savedPrefs.calcPlanId || savedPrefs.calcPlanId === 'preset-topstep-150k')
+    ? 'preset-topstep-150k-2x'
+    : savedPrefs.calcPlanId &&
+        (savedPrefs.calcPlanId === '__draft__' ||
+          loadedPlans.some((p) => p.id === savedPrefs.calcPlanId))
+      ? savedPrefs.calcPlanId
+      : 'preset-topstep-150k-2x';
 
 const state = {
   activeTab: 'plan', // 'plan' | 'calc' | 'preview'
@@ -5799,7 +5870,7 @@ const state = {
     spread: false,
   },
 
-  // Tab 2: 计算模式 (独立选计划，不与 Tab 1 绑定)
+  // Tab 2: 计算模式 (独立选计划，默认 Topstep 2号复制)
   calcPlanId: initialCalcPlanId,
   calcMode: savedPrefs.calcMode === 'daily' ? 'daily' : 'round', // 'round' | 'daily'
   selectedRoundId: savedPrefs.selectedRoundId || '',
@@ -5913,6 +5984,7 @@ const el = {
 
   // Tab 2: 计算模式
   calcPlanSelect: document.getElementById('calc-plan-select'),
+  calcTsCopySwitch: document.getElementById('calc-ts-copy-switch'),
   calcResetOverride: document.getElementById('calc-reset-override'),
   calcModePills: document.getElementById('calc-mode-pills'),
   calcEmptyGuide: document.getElementById('calc-empty-guide'),
@@ -6072,6 +6144,7 @@ function persistPrefs() {
   savePrefs({
     activeSource: state.activeSource,
     calcPlanId: state.calcPlanId,
+    tsCopyDefaultMigrated: true,
     calcMode: state.calcMode,
     selectedRoundId: state.selectedRoundId,
     direction: state.direction,
@@ -6630,6 +6703,14 @@ function renderCalcModeBar() {
   renderCalcPlanSelect();
   const plan = resolvePlanForSource(state.calcPlanId);
 
+  const isTopstepCopy = TOPSTEP_COPY_IDS.includes(state.calcPlanId);
+  el.calcTsCopySwitch.classList.toggle('hidden', !isTopstepCopy);
+  if (isTopstepCopy) {
+    el.calcTsCopySwitch.querySelectorAll('.ts-copy-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tsPlan === state.calcPlanId);
+    });
+  }
+
   const showReset = state.calcMode === 'round' && Boolean(plan) && state.isCustomOverride;
   el.calcResetOverride.classList.toggle('hidden', !showReset);
 
@@ -6723,11 +6804,14 @@ function renderOrderOutputs() {
   lastOrderResult = orderRes;
 
   const activeCalcPlan = resolvePlanForSource(state.calcPlanId);
+  const copyCount = Math.max(1, Math.round(Number(activeCalcPlan?.copyCount) || 1));
   const packCount = Math.max(1, Math.round(Number(activeCalcPlan?.packCount) || 1));
   const matchedRound = activeCalcPlan?.rounds?.find((r) => r.id === state.selectedRoundId);
   const roundStage = matchedRound?.stage || state.calcParams.stage || 'exam';
   const pfPosText = matchedRound ? ` · ${matchedRound.qty} ${matchedRound.contract}` : '';
-  if (packCount > 1 && roundStage === 'exam') {
+  if (copyCount > 1) {
+    el.outLotsAcctHint.textContent = `对应 ${copyCount} 个账号（全程复制${pfPosText}）`;
+  } else if (packCount > 1 && roundStage === 'exam') {
     el.outLotsAcctHint.textContent = `对应 ${packCount} 个账号（跟单合计${pfPosText}）`;
   } else if (packCount > 1) {
     el.outLotsAcctHint.textContent = `对应 1 个账号（已拆单${pfPosText}）`;
@@ -7841,6 +7925,27 @@ el.btnSavePlan.addEventListener('click', () => {
 el.calcPlanSelect.addEventListener('change', (e) => {
   state.calcPlanId = e.target.value;
   state.selectedRoundId = '';
+  state.isCustomOverride = false;
+  syncCalculatorFromActive(true);
+  persistPrefs();
+  renderCalcTab();
+});
+
+el.calcTsCopySwitch.addEventListener('click', (e) => {
+  const btn = e.target.closest('.ts-copy-btn[data-ts-plan]');
+  if (!btn) return;
+  const targetPlanId = btn.dataset.tsPlan;
+  if (targetPlanId === state.calcPlanId || !getPlanById(targetPlanId)) return;
+
+  // 尽量保持当前所在阶段（例如都在 考试 Day 2 或 出金冲目标）
+  const prevRoundSuffix = String(state.selectedRoundId || '').replace(/^ts(?:2x|3x)?-/, '');
+  const targetPlan = getPlanById(targetPlanId);
+  const matchedTargetRound = prevRoundSuffix
+    ? targetPlan.rounds.find((r) => r.id.endsWith(`-${prevRoundSuffix}`))
+    : null;
+
+  state.calcPlanId = targetPlanId;
+  state.selectedRoundId = matchedTargetRound ? matchedTargetRound.id : '';
   state.isCustomOverride = false;
   syncCalculatorFromActive(true);
   persistPrefs();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pf-cfd-hedge-v15';
+const CACHE_NAME = 'pf-cfd-hedge-v16';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
