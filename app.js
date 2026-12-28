@@ -14,13 +14,13 @@ import {
   generatePlanFromSpec,
   formatMoney,
   formatNum,
-} from './engine.js?v=14';
+} from './engine.js?v=15';
 import {
   STORAGE_KEY,
   PREFS_KEY,
   createBlankSpec,
   createBuiltinPlans,
-} from './presets.js?v=14';
+} from './presets.js?v=15';
 
 const DRAFT_SPEC_KEY = 'pf_cfd_draft_spec_v1';
 const LEGS_KEY = 'pf_cfd_hedge_legs_v2';
@@ -394,6 +394,7 @@ const el = {
   cardCopyTp: document.getElementById('card-copy-tp'),
   cardCopySl: document.getElementById('card-copy-sl'),
   outLots: document.getElementById('out-lots'),
+  outLotsAcctHint: document.getElementById('out-lots-acct-hint'),
   outBufferBadge: document.getElementById('out-buffer-badge'),
   outTpPrice: document.getElementById('out-tp-price'),
   outTpSub: document.getElementById('out-tp-sub'),
@@ -1188,6 +1189,19 @@ function renderOrderOutputs() {
     spread: state.calcParams.spread,
   });
   lastOrderResult = orderRes;
+
+  const activeCalcPlan = resolvePlanForSource(state.calcPlanId);
+  const packCount = Math.max(1, Math.round(Number(activeCalcPlan?.packCount) || 1));
+  const matchedRound = activeCalcPlan?.rounds?.find((r) => r.id === state.selectedRoundId);
+  const roundStage = matchedRound?.stage || state.calcParams.stage || 'exam';
+  const pfPosText = matchedRound ? ` · ${matchedRound.qty} ${matchedRound.contract}` : '';
+  if (packCount > 1 && roundStage === 'exam') {
+    el.outLotsAcctHint.textContent = `对应 ${packCount} 个账号（跟单合计${pfPosText}）`;
+  } else if (packCount > 1) {
+    el.outLotsAcctHint.textContent = `对应 1 个账号（已拆单${pfPosText}）`;
+  } else {
+    el.outLotsAcctHint.textContent = `对应 1 个账号${pfPosText}`;
+  }
 
   if (!roundRes.valid) {
     el.outLots.textContent = '—';

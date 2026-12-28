@@ -479,7 +479,9 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.07), rgba(17, 22, 30, 0.96) 65%);
+  border-color: rgba(56, 189, 248, 0.24);
 }
 
 .output-card.card-tp {
@@ -541,8 +543,36 @@ body {
 }
 
 .output-card.card-lots .output-value {
-  font-size: 28px;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
   color: var(--sky);
+}
+
+.lots-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lots-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lots-acct-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.badge-xs {
+  padding: 1px 6px;
+  font-size: 10px;
 }
 
 .output-meta {
@@ -559,7 +589,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 /* Badges & Status Pills */
@@ -3492,14 +3523,17 @@ body {
           <!-- 核心挂单结果（点一下直接复制） -->
           <div class="output-grid">
             <button id="card-copy-lots" type="button" class="output-card card-lots">
-              <div>
-                <div class="output-label">CFD 建议手数 (NAS)</div>
-                <div id="out-lots" class="output-value">—</div>
+              <div class="lots-left">
+                <div class="lots-label-row">
+                  <span class="output-label">CFD 建议手数</span>
+                  <span id="out-buffer-badge" class="badge badge-amber badge-xs hidden">
+                    +0.1 缓冲
+                  </span>
+                </div>
+                <div id="out-lots-acct-hint" class="lots-acct-hint">对应 1 个账号</div>
               </div>
               <div class="lots-right">
-                <span id="out-buffer-badge" class="badge badge-amber hidden">
-                  含 1 tick 缓冲 (+0.1)
-                </span>
+                <div id="out-lots" class="output-value">—</div>
                 <span class="copy-hint">点此复制</span>
               </div>
             </button>
@@ -5892,6 +5926,7 @@ const el = {
   cardCopyTp: document.getElementById('card-copy-tp'),
   cardCopySl: document.getElementById('card-copy-sl'),
   outLots: document.getElementById('out-lots'),
+  outLotsAcctHint: document.getElementById('out-lots-acct-hint'),
   outBufferBadge: document.getElementById('out-buffer-badge'),
   outTpPrice: document.getElementById('out-tp-price'),
   outTpSub: document.getElementById('out-tp-sub'),
@@ -6686,6 +6721,19 @@ function renderOrderOutputs() {
     spread: state.calcParams.spread,
   });
   lastOrderResult = orderRes;
+
+  const activeCalcPlan = resolvePlanForSource(state.calcPlanId);
+  const packCount = Math.max(1, Math.round(Number(activeCalcPlan?.packCount) || 1));
+  const matchedRound = activeCalcPlan?.rounds?.find((r) => r.id === state.selectedRoundId);
+  const roundStage = matchedRound?.stage || state.calcParams.stage || 'exam';
+  const pfPosText = matchedRound ? ` · ${matchedRound.qty} ${matchedRound.contract}` : '';
+  if (packCount > 1 && roundStage === 'exam') {
+    el.outLotsAcctHint.textContent = `对应 ${packCount} 个账号（跟单合计${pfPosText}）`;
+  } else if (packCount > 1) {
+    el.outLotsAcctHint.textContent = `对应 1 个账号（已拆单${pfPosText}）`;
+  } else {
+    el.outLotsAcctHint.textContent = `对应 1 个账号${pfPosText}`;
+  }
 
   if (!roundRes.valid) {
     el.outLots.textContent = '—';

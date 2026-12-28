@@ -18,7 +18,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=14" />
+    <link rel="stylesheet" href="./styles.css?v=15" />
   </head>
   <body>
     <header class="app-header">
@@ -592,14 +592,17 @@
           <!-- 核心挂单结果（点一下直接复制） -->
           <div class="output-grid">
             <button id="card-copy-lots" type="button" class="output-card card-lots">
-              <div>
-                <div class="output-label">CFD 建议手数 (NAS)</div>
-                <div id="out-lots" class="output-value">—</div>
+              <div class="lots-left">
+                <div class="lots-label-row">
+                  <span class="output-label">CFD 建议手数</span>
+                  <span id="out-buffer-badge" class="badge badge-amber badge-xs hidden">
+                    +0.1 缓冲
+                  </span>
+                </div>
+                <div id="out-lots-acct-hint" class="lots-acct-hint">对应 1 个账号</div>
               </div>
               <div class="lots-right">
-                <span id="out-buffer-badge" class="badge badge-amber hidden">
-                  含 1 tick 缓冲 (+0.1)
-                </span>
+                <div id="out-lots" class="output-value">—</div>
                 <span class="copy-hint">点此复制</span>
               </div>
             </button>
@@ -1061,6 +1064,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./app.js?v=14"></script>
+    <script type="module" src="./app.js?v=15"></script>
   </body>
 </html>
