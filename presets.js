@@ -37,7 +37,6 @@ export function createTopstepCopyPlan(copyCount = 2) {
   const n = copyCount === 3 ? 3 : 2;
   const modeLabel = n === 3 ? '三号复制' : '两号复制';
   const targetBal = 9400 * n;
-  const targetLabel = `$${targetBal.toLocaleString('en-US')}`;
 
   return {
     id: 'preset-topstep-150k',
@@ -98,7 +97,7 @@ export function createTopstepCopyPlan(copyCount = 2) {
       },
       {
         id: 'ts-payout',
-        label: `出金冲 ${targetLabel}`,
+        label: '单号盈利+$9,400',
         stage: 'payout',
         contract: 'NQ',
         qty: 3 * n,
@@ -220,7 +219,7 @@ export function createBuiltinPlans() {
         },
         {
           id: 'bf-payout',
-          label: '单号出金 $3,400',
+          label: '单号盈利+$3,400',
           stage: 'payout',
           contract: 'NQ',
           qty: 2,

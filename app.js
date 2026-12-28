@@ -14,14 +14,14 @@ import {
   generatePlanFromSpec,
   formatMoney,
   formatNum,
-} from './engine.js?v=17';
+} from './engine.js?v=18';
 import {
   STORAGE_KEY,
   PREFS_KEY,
   createBlankSpec,
   createBuiltinPlans,
   createTopstepCopyPlan,
-} from './presets.js?v=17';
+} from './presets.js?v=18';
 
 const DRAFT_SPEC_KEY = 'pf_cfd_draft_spec_v1';
 const LEGS_KEY = 'pf_cfd_hedge_legs_v2';
@@ -105,10 +105,19 @@ function loadPlans() {
           ) {
             spec = { ...spec, buyPrice: 131.1 };
           }
+          const rounds =
+            p.id === 'preset-boxcarflex-50k' && Array.isArray(p.rounds)
+              ? p.rounds.map((r) =>
+                  r.id === 'bf-payout' && r.label === '单号出金 $3,400'
+                    ? { ...r, label: '单号盈利+$3,400' }
+                    : r
+                )
+              : p.rounds;
           return {
             activationFee: 0,
             copyCount: matchedBuiltin?.copyCount || 1,
             ...p,
+            rounds,
             spec,
           };
         });

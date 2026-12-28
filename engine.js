@@ -863,7 +863,7 @@ export function generatePlanFromSpec(spec = {}) {
 
     rounds.push({
       id: 'free-payout',
-      label: `出金 $${payoutTarget.toLocaleString('en-US')}`,
+      label: `单号盈利+$${payoutTarget.toLocaleString('en-US')}`,
       stage: 'payout',
       contract: payoutContract,
       qty: payoutQty,

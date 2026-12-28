@@ -4978,7 +4978,7 @@ function generatePlanFromSpec(spec = {}) {
 
     rounds.push({
       id: 'free-payout',
-      label: `出金 $${payoutTarget.toLocaleString('en-US')}`,
+      label: `单号盈利+$${payoutTarget.toLocaleString('en-US')}`,
       stage: 'payout',
       contract: payoutContract,
       qty: payoutQty,
@@ -5376,7 +5376,6 @@ function createTopstepCopyPlan(copyCount = 2) {
   const n = copyCount === 3 ? 3 : 2;
   const modeLabel = n === 3 ? '三号复制' : '两号复制';
   const targetBal = 9400 * n;
-  const targetLabel = `$${targetBal.toLocaleString('en-US')}`;
 
   return {
     id: 'preset-topstep-150k',
@@ -5437,7 +5436,7 @@ function createTopstepCopyPlan(copyCount = 2) {
       },
       {
         id: 'ts-payout',
-        label: `出金冲 ${targetLabel}`,
+        label: '单号盈利+$9,400',
         stage: 'payout',
         contract: 'NQ',
         qty: 3 * n,
@@ -5559,7 +5558,7 @@ function createBuiltinPlans() {
         },
         {
           id: 'bf-payout',
-          label: '单号出金 $3,400',
+          label: '单号盈利+$3,400',
           stage: 'payout',
           contract: 'NQ',
           qty: 2,
@@ -5760,10 +5759,19 @@ function loadPlans() {
           ) {
             spec = { ...spec, buyPrice: 131.1 };
           }
+          const rounds =
+            p.id === 'preset-boxcarflex-50k' && Array.isArray(p.rounds)
+              ? p.rounds.map((r) =>
+                  r.id === 'bf-payout' && r.label === '单号出金 $3,400'
+                    ? { ...r, label: '单号盈利+$3,400' }
+                    : r
+                )
+              : p.rounds;
           return {
             activationFee: 0,
             copyCount: matchedBuiltin?.copyCount || 1,
             ...p,
+            rounds,
             spec,
           };
         });
