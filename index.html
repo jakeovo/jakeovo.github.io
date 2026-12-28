@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070B14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="对冲终端" />
+    <meta
+      name="description"
+      content="Prop Firm × CFD 对冲计划测算、实盘挂单与日盈计算终端，支持手机与电脑即开即用。"
+    />
+    <title>PF × CFD 对冲终端</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./styles.css?v=14" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M4 16L9.5 10.5L13.5 14L20 7"
+                stroke="#10B981"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M15.5 7H20V11.5"
+                stroke="#10B981"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">PF × CFD 对冲终端</h1>
+            <span class="brand-sub">爆仓兜底配比 · 实盘挂单秒算</span>
+          </div>
+        </div>
+        <div class="header-meta">
+          <a
+            id="btn-download-offline"
+            href="./pf-cfd-hedge-offline.html"
+            download="pf-cfd-hedge-offline.html"
+            class="spec-pill offline-dl-link"
+            title="下载纯离线单文件 HTML，可直接发给大陆朋友免 VPN 打开"
+          >
+            ⬇ 离线单文件
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- ==================== TAB 1: 对冲计划（默认首页） ==================== -->
+      <section id="tab-plan" class="tab-panel active" aria-label="对冲计划">
+        <!-- 顶部轻量模板/已存计划载入栏 -->
+        <div class="plan-loader-bar">
+          <select
+            id="plan-quick-loader"
+            class="select-control"
+            aria-label="载入已存计划或模板"
+          ></select>
+          <button id="btn-clear-spec" type="button" class="btn btn-sm">清空</button>
+        </div>
+
+        <!-- Prop Firm 卡片式自定义对冲计划 -->
+        <div id="plan-spec-card" class="pf-eval-card">
+          <div class="pf-card-head">
+            <div class="pf-card-title-wrap">
+              <span id="spec-card-size" class="pf-card-size">NEW</span>
+              <input
+                id="spec-name"
+                class="pf-card-name-input"
+                type="text"
+                placeholder="输入计划名（如 Apex 50K）"
+                aria-label="计划名称"
+              />
+            </div>
+            <span class="pf-status-pill is-static">
+              <span class="pf-status-dot"></span>EOD
+            </span>
+          </div>
+
+          <div class="pf-spec-rows">
+            <!-- 1. 买号价格（单号价格 × 数量） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <label for="spec-buy-price" class="pf-row-title">买号价格 (单价 × 数量)</label>
+                <span id="spec-buy-total-hint" class="pf-row-sub hidden"></span>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-inline-group">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-buy-price"
+                    class="pf-inline-input w-sm"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="150"
+                  />
+                </div>
+                <span class="pf-mult-sign">×</span>
+                <div class="pf-inline-group" title="买号数量（打包跟单号数）">
+                  <input
+                    id="spec-pack-count"
+                    class="pf-inline-input w-xs"
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="1"
+                    aria-label="买号数量"
+                  />
+                  <span class="pf-inline-suffix">号</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1b. 一组号优惠（打包总价 / 立减 / 组合折扣% 开关） -->
+            <div class="pf-spec-row pf-promo-row">
+              <div class="pf-promo-head">
+                <div class="pf-row-label">
+                  <span class="pf-row-title">一组号优惠</span>
+                  <span id="spec-promo-hint" class="pf-row-sub hidden"></span>
+                </div>
+                <div class="pf-row-value">
+                  <div class="pf-switch-wrap">
+                    <span id="spec-promo-status" class="pf-switch-text">关</span>
+                    <button
+                      id="btn-toggle-pack-promo"
+                      type="button"
+                      class="pf-pill-track"
+                      role="switch"
+                      aria-checked="false"
+                      aria-label="开启一组号优惠"
+                    ></button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="wrap-pack-promo" class="pf-promo-bar hidden">
+                <div class="pf-promo-tabs" role="group" aria-label="一组号优惠方式">
+                  <button type="button" class="pf-promo-tab active" data-promo-type="total">
+                    打包总价
+                  </button>
+                  <button type="button" class="pf-promo-tab" data-promo-type="amount">
+                    立减 $
+                  </button>
+                  <button type="button" class="pf-promo-tab" data-promo-type="pct">
+                    折扣 %
+                  </button>
+                </div>
+                <div class="pf-inline-group">
+                  <span id="spec-promo-prefix" class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-pack-promo-val"
+                    class="pf-inline-input w-sm"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="655.5"
+                    aria-label="一组号优惠数值"
+                  />
+                  <span id="spec-promo-suffix" class="pf-inline-suffix hidden">% OFF</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. 通过需要（考试目标） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <label for="spec-exam-target" class="pf-row-title">通过需要</label>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-inline-group">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-exam-target"
+                    class="pf-inline-input"
+                    type="number"
+                    step="50"
+                    min="1"
+                    placeholder="3000"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 最大回撤 MLL -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <label for="spec-drawdown" class="pf-row-title">最大回撤 (MLL)</label>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-inline-group">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-drawdown"
+                    class="pf-inline-input"
+                    type="number"
+                    step="50"
+                    min="1"
+                    placeholder="2000"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. 考试一致性（40% <-> 50% 滑块 + 1天无限制） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">考试一致性</span>
+                <span id="spec-cons-sub" class="pf-row-sub">2天各50%</span>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-dual-switch" role="group" aria-label="考试一致性">
+                  <button id="btn-cons-40" type="button" class="pf-dual-opt" data-consistency="40">
+                    40%
+                  </button>
+                  <button
+                    id="btn-cons-track"
+                    type="button"
+                    class="pf-pill-track is-right is-gold"
+                    aria-label="切换 40% 或 50% 一致性"
+                  ></button>
+                  <button id="btn-cons-50" type="button" class="pf-dual-opt active" data-consistency="50">
+                    50%
+                  </button>
+                </div>
+                <button id="btn-cons-100" type="button" class="pf-cons-1day" data-consistency="100">
+                  1天
+                </button>
+              </div>
+            </div>
+
+            <!-- 5. 考试开仓（自由选合约 + 手数） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <label for="spec-exam-qty" class="pf-row-title">考试开仓</label>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-inline-group">
+                  <input
+                    id="spec-exam-qty"
+                    class="pf-inline-input w-xs"
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="1"
+                  />
+                  <select id="spec-exam-contract" class="pf-inline-select" aria-label="考试合约">
+                    <option value="NQ">NQ</option>
+                    <option value="MNQ">MNQ</option>
+                    <option value="ES">ES</option>
+                    <option value="MES">MES</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. 出金大目标 & 开仓 -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <label for="spec-payout-target" class="pf-row-title">出金大目标 & 开仓</label>
+              </div>
+              <div class="pf-row-value">
+                <div class="pf-inline-group">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-payout-target"
+                    class="pf-inline-input w-sm"
+                    type="number"
+                    step="100"
+                    min="0"
+                    placeholder="3400"
+                  />
+                </div>
+                <div class="pf-inline-group">
+                  <input
+                    id="spec-payout-qty"
+                    class="pf-inline-input w-xs"
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="2"
+                    aria-label="出金手数"
+                  />
+                  <select id="spec-payout-contract" class="pf-inline-select" aria-label="出金合约">
+                    <option value="NQ">NQ</option>
+                    <option value="MNQ">MNQ</option>
+                    <option value="ES">ES</option>
+                    <option value="MES">MES</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. 买号折扣（默认折叠，点开填写） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">买号折扣 (Aff)</span>
+                <span id="spec-save-hint" class="pf-row-sub hidden"></span>
+              </div>
+              <div class="pf-row-value">
+                <button id="btn-pill-discount" type="button" class="pf-status-pill is-muted">
+                  无折扣
+                </button>
+                <div id="wrap-discount-input" class="pf-inline-group hidden">
+                  <input
+                    id="spec-discount"
+                    class="pf-inline-input w-xs"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    placeholder="15"
+                    aria-label="折扣百分比"
+                  />
+                  <span class="pf-inline-suffix">% OFF</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8. 激活费（默认绿色 FREE 胶囊，点开填金额） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">激活费 (Activation)</span>
+              </div>
+              <div class="pf-row-value">
+                <button id="btn-pill-activation" type="button" class="pf-status-pill">
+                  ✓ FREE
+                </button>
+                <div id="wrap-activation-input" class="pf-inline-group hidden">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-activation-fee"
+                    class="pf-inline-input w-sm"
+                    type="number"
+                    step="1"
+                    min="0"
+                    placeholder="149"
+                    aria-label="激活费"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 9. 出金重置（默认绿色 NONE 胶囊，点开填次数与费用） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">出金重置</span>
+              </div>
+              <div class="pf-row-value">
+                <button id="btn-pill-reset" type="button" class="pf-status-pill">
+                  <span class="pf-status-dot"></span>NONE
+                </button>
+                <div id="wrap-reset-inputs" class="pf-reset-inline hidden">
+                  <div class="pf-inline-group">
+                    <input
+                      id="spec-reset-count"
+                      class="pf-inline-input w-xs"
+                      type="number"
+                      step="1"
+                      min="0"
+                      placeholder="1"
+                      aria-label="重置次数"
+                    />
+                    <span class="pf-inline-suffix">次</span>
+                  </div>
+                  <div class="pf-inline-group">
+                    <span class="pf-inline-prefix">$</span>
+                    <input
+                      id="spec-reset-fee"
+                      class="pf-inline-input w-sm"
+                      type="number"
+                      step="1"
+                      min="0"
+                      placeholder="829"
+                      aria-label="单次重置费"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 10. 出金回撤（默认同考试，点开可单独填） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">出金回撤</span>
+              </div>
+              <div class="pf-row-value">
+                <button id="btn-pill-payout-dd" type="button" class="pf-status-pill is-muted">
+                  同考试回撤
+                </button>
+                <div id="wrap-payout-dd-input" class="pf-inline-group hidden">
+                  <span class="pf-inline-prefix">$</span>
+                  <input
+                    id="spec-payout-dd"
+                    class="pf-inline-input w-sm"
+                    type="number"
+                    step="50"
+                    min="1"
+                    placeholder="2000"
+                    aria-label="出金回撤"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 11. CFD 点差（默认 1.5 / 1.0，点开可改） -->
+            <div class="pf-spec-row">
+              <div class="pf-row-label">
+                <span class="pf-row-title">CFD 点差 (考出 / 日盈)</span>
+              </div>
+              <div class="pf-row-value">
+                <button id="btn-pill-spread" type="button" class="pf-status-pill is-muted">
+                  1.5 / 1.0
+                </button>
+                <div id="wrap-spread-inputs" class="pf-reset-inline hidden">
+                  <div class="pf-inline-group">
+                    <input
+                      id="spec-exam-spread"
+                      class="pf-inline-input w-xs"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="1.5"
+                      aria-label="考试出金点差"
+                    />
+                  </div>
+                  <span class="pf-inline-suffix">/</span>
+                  <div class="pf-inline-group">
+                    <input
+                      id="spec-daily-spread"
+                      class="pf-inline-input w-xs"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="1.0"
+                      aria-label="日盈点差"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部结果区：算法手数对比 + 成本看板 + 3 MNQ 日盈配比 + 每阶段手数速查表 -->
+          <div class="pf-cost-box">
+            <div id="spec-result-empty">
+              <div class="pf-cost-kicker">智能配比与成本测算</div>
+              <div class="pf-cost-main" style="margin-bottom:0">
+                <span class="pf-cost-big">—</span>
+                <span class="pf-cost-compare">填完买号单价、通过需要与最大回撤，自动推荐手数并算出每阶段配比</span>
+              </div>
+            </div>
+
+            <div id="spec-result-filled" class="hidden">
+              <!-- 算法推荐 2~3 档 PF 手数对比 -->
+              <div id="spec-algo-section" class="pf-algo-section">
+                <div class="pf-algo-head">
+                  <span class="pf-algo-title">算法推荐 PF 手数（点选对比）</span>
+                  <span class="pf-algo-hint">平衡 50~100 点</span>
+                </div>
+                <div id="spec-algo-grid" class="pf-algo-grid"></div>
+              </div>
+
+              <div class="pf-result-grid">
+                <div class="pf-result-item">
+                  <div id="spec-res-funded-label" class="pf-result-label">变成出金号成本</div>
+                  <div id="spec-res-funded-cost" class="pf-result-val text-sky">—</div>
+                  <div id="spec-res-funded-sub" class="pf-result-sub"></div>
+                </div>
+                <div class="pf-result-item is-gold">
+                  <div id="spec-res-payout-label" class="pf-result-label">出金达标总成本</div>
+                  <div id="spec-res-payout-cost" class="pf-result-val text-gold">—</div>
+                  <div id="spec-res-payout-sub" class="pf-result-sub"></div>
+                </div>
+              </div>
+
+              <div class="pf-daily-ratio-box">
+                <div class="pf-daily-ratio-left">
+                  <div class="pf-daily-ratio-title">3 MNQ 日盈配比</div>
+                  <div id="spec-res-daily-sub" class="pf-daily-ratio-sub"></div>
+                </div>
+                <div id="spec-res-daily-lots" class="pf-daily-ratio-lots">—</div>
+              </div>
+
+              <!-- 首页卡片直接展开：每阶段手数速查表 -->
+              <div id="spec-stage-wrap" class="pf-stage-wrap">
+                <div class="pf-stage-head">
+                  <span class="pf-stage-title">每阶段手数速查表</span>
+                  <span class="pf-stage-hint">点任意行进「计算模式」</span>
+                </div>
+                <div id="spec-stage-table" class="pf-stage-table"></div>
+              </div>
+
+              <div id="spec-res-buy-note" class="pf-cost-note"></div>
+            </div>
+          </div>
+
+          <!-- 底部双全宽操作按钮 -->
+          <div class="pf-card-actions">
+            <button id="btn-go-calc-mode" type="button" class="pf-btn-outline">
+              前往「计算模式」实盘挂单 →
+            </button>
+            <button id="btn-save-plan" type="button" class="pf-btn-gold">
+              保存为常用计划
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: 计算模式（考试/出金 + 日盈 融合） ==================== -->
+      <section id="tab-calc" class="tab-panel" aria-label="计算模式">
+        <!-- 顶部同一排模式切换：考试 Day 1 | 考试 Day 2 | [Day 3] | 出金 | 日盈 -->
+        <div class="panel">
+          <div class="mode-bar-wrap">
+            <div class="mode-plan-strip">
+              <select
+                id="calc-plan-select"
+                class="select-control"
+                aria-label="选择计算模式使用的计划"
+              ></select>
+              <button id="calc-reset-override" type="button" class="btn btn-ghost hidden">
+                恢复默认
+              </button>
+            </div>
+            <div id="calc-mode-pills" class="mode-pills-row" role="tablist" aria-label="切换计算模式"></div>
+          </div>
+        </div>
+
+        <!-- 子视图 A：空白计划引导（选考试/出金但当前计划尚未填完时显示） -->
+        <div id="calc-empty-guide" class="empty-guide-card hidden">
+          <h2 class="empty-guide-title">尚未填写对冲计划</h2>
+          <p class="empty-guide-desc">
+            请先在「对冲计划」填入买号价、通过需要与最大回撤，或直接载入下方模板（日盈模式可直接点上方「日盈」独立使用）
+          </p>
+          <div id="calc-empty-actions" class="empty-guide-actions"></div>
+        </div>
+
+        <!-- 子视图 B：考试 / 出金 挂单计算区 -->
+        <div id="calc-order-view">
+          <div class="panel">
+            <div class="direction-toggle" role="group" aria-label="选择 CFD 方向">
+              <button id="btn-dir-long" type="button" class="dir-btn">
+                <span class="dir-main">CFD 做多</span>
+                <span class="dir-sub">PF 做空</span>
+              </button>
+              <button id="btn-dir-short" type="button" class="dir-btn active-short">
+                <span class="dir-main">CFD 做空</span>
+                <span class="dir-sub">PF 做多</span>
+              </button>
+            </div>
+
+            <div class="entry-field">
+              <div class="entry-label-row">
+                <label for="input-entry-price" class="entry-label">CFD 开仓价 (NAS)</label>
+              </div>
+              <div class="entry-input-wrap">
+                <input
+                  id="input-entry-price"
+                  class="entry-input"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="输入成交价，例如 21500"
+                />
+                <button
+                  id="btn-clear-entry"
+                  type="button"
+                  class="entry-clear-btn hidden"
+                  aria-label="清空开仓价"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 核心挂单结果（点一下直接复制） -->
+          <div class="output-grid">
+            <button id="card-copy-lots" type="button" class="output-card card-lots">
+              <div>
+                <div class="output-label">CFD 建议手数 (NAS)</div>
+                <div id="out-lots" class="output-value">—</div>
+              </div>
+              <div class="lots-right">
+                <span id="out-buffer-badge" class="badge badge-amber hidden">
+                  含 1 tick 缓冲 (+0.1)
+                </span>
+                <span class="copy-hint">点此复制</span>
+              </div>
+            </button>
+
+            <button id="card-copy-tp" type="button" class="output-card card-tp">
+              <div class="output-top">
+                <span class="output-label">CFD 止盈价 (TP)</span>
+                <span class="copy-hint">复制</span>
+              </div>
+              <div id="out-tp-price" class="output-value">—</div>
+              <div id="out-tp-sub" class="output-meta">填入开仓价</div>
+            </button>
+
+            <button id="card-copy-sl" type="button" class="output-card card-sl">
+              <div class="output-top">
+                <span class="output-label">CFD 止损价 (SL)</span>
+                <span class="copy-hint">复制</span>
+              </div>
+              <div id="out-sl-price" class="output-value">—</div>
+              <div id="out-sl-sub" class="output-meta">填入开仓价</div>
+            </button>
+          </div>
+
+          <!-- 默认折叠的 1 行微调条 -->
+          <div class="panel calc-param-panel">
+            <div class="calc-param-bar">
+              <span id="calc-param-summary" class="calc-param-summary mono">—</span>
+              <button id="btn-toggle-calc-params" type="button" class="btn btn-ghost">微调</button>
+            </div>
+            <div id="calc-param-body" class="calc-param-body hidden">
+              <div class="param-grid">
+                <div class="field">
+                  <label for="input-cost" class="field-label">累计成本 ($)</label>
+                  <input id="input-cost" class="input-control" type="number" step="0.01" min="0" />
+                </div>
+                <div class="field">
+                  <label for="input-sl" class="field-label">PF 止损点 (SL)</label>
+                  <input id="input-sl" class="input-control" type="number" step="0.01" min="0.5" />
+                </div>
+                <div class="field">
+                  <label for="input-tp" class="field-label">PF 止盈点 (TP)</label>
+                  <input id="input-tp" class="input-control" type="number" step="0.01" min="0" />
+                </div>
+                <div class="field">
+                  <label for="input-spread" class="field-label">点差 d</label>
+                  <input id="input-spread" class="input-control" type="number" step="0.1" min="0" />
+                </div>
+              </div>
+              <div class="calc-param-foot">
+                <label class="checkbox-inline">
+                  <input id="toggle-tick-buffer" type="checkbox" checked />
+                  <span>提前 1 tick 强平自动 +0.1 手</span>
+                </label>
+                <span id="calc-rollover-hint" class="entry-hint mono"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子视图 C：日盈计算区（始终可独立使用） -->
+        <div id="calc-daily-view" class="hidden">
+          <!-- 1. 方向 -->
+          <div class="panel">
+            <div class="direction-toggle" role="group" aria-label="选择方向" style="margin-bottom:0">
+              <button id="btn-avg-dir-long" type="button" class="dir-btn">
+                <span class="dir-main">CFD 做多</span>
+                <span class="dir-sub">PF 做空</span>
+              </button>
+              <button id="btn-avg-dir-short" type="button" class="dir-btn active-short">
+                <span class="dir-main">CFD 做空</span>
+                <span class="dir-sub">PF 做多</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. 加仓成本均价 -->
+          <div class="avg-hero-grid">
+            <button id="card-copy-avg-price" type="button" class="output-card card-avg">
+              <div class="output-top">
+                <span class="output-label">当前成本均价</span>
+                <span class="copy-hint">点此复制</span>
+              </div>
+              <div id="out-avg-price" class="output-value">—</div>
+              <div id="out-avg-sub" class="output-meta">填入下方手数与开仓价</div>
+            </button>
+
+            <button id="card-copy-avg-lots" type="button" class="output-card">
+              <div class="output-top">
+                <span class="output-label">总手数 (NAS)</span>
+                <span class="copy-hint">点此复制</span>
+              </div>
+              <div id="out-avg-lots" class="output-value text-sky">0.0</div>
+              <div id="out-avg-lots-sub" class="output-meta">共 0 笔</div>
+            </button>
+          </div>
+
+          <div class="panel">
+            <div class="leg-col-headers">
+              <span>笔</span>
+              <span>手数</span>
+              <span>开仓价</span>
+              <span></span>
+            </div>
+
+            <div id="avg-leg-list" class="leg-list"></div>
+
+            <div class="avg-bottom-actions">
+              <button id="btn-add-leg" type="button" class="btn btn-primary btn-sm">+ 加一笔</button>
+              <button id="btn-clear-legs" type="button" class="btn btn-ghost">清空</button>
+            </div>
+          </div>
+
+          <!-- 3. 距离爆仓点位（含期货手续费开关与预设） -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="liq-head-left">
+                <h2 class="panel-title">距离爆仓点位</h2>
+                <span id="liq-point-value-hint" class="entry-hint mono">3 MNQ = $6/点</span>
+              </div>
+              <button id="btn-toggle-liq-fee" type="button" class="fee-toggle-btn">
+                + 扣手续费
+              </button>
+            </div>
+
+            <div class="liq-input-grid">
+              <div class="field">
+                <label for="input-liq-balance" class="field-label">PF 当前余额 ($)</label>
+                <input
+                  id="input-liq-balance"
+                  class="input-control"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="例如 9400"
+                />
+              </div>
+              <div class="field">
+                <label for="input-liq-qty" class="field-label">PF 手数</label>
+                <input
+                  id="input-liq-qty"
+                  class="input-control"
+                  type="number"
+                  step="1"
+                  min="1"
+                  value="3"
+                />
+              </div>
+              <div class="field">
+                <label for="select-liq-contract" class="field-label">合约</label>
+                <select id="select-liq-contract" class="select-control" style="padding:9px 28px 9px 10px">
+                  <option value="MNQ" selected>MNQ ($2/点)</option>
+                  <option value="NQ">NQ ($20/点)</option>
+                  <option value="MES">MES ($5/点)</option>
+                  <option value="ES">ES ($50/点)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="liq-fee-box" class="liq-fee-box hidden">
+              <div id="fee-presets-row" class="fee-presets-row"></div>
+
+              <div class="fee-controls-row">
+                <div class="field">
+                  <div class="field-label">
+                    <label for="input-fee-per-side">单边手续费 ($/手)</label>
+                    <span id="out-fee-total-tag" class="entry-hint mono text-amber">-$3.66</span>
+                  </div>
+                  <input
+                    id="input-fee-per-side"
+                    class="input-control"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value="0.61"
+                  />
+                </div>
+
+                <div class="field">
+                  <span class="field-label">扣除方式</span>
+                  <div class="fee-sides-group" role="group" aria-label="手续费扣除方式">
+                    <button id="btn-fee-side-2" type="button" class="fee-side-btn active">
+                      双边 (开+平)
+                    </button>
+                    <button id="btn-fee-side-1" type="button" class="fee-side-btn">
+                      仅单边
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="fee-add-row" class="fee-add-row hidden">
+                <input
+                  id="input-new-fee-name"
+                  class="input-control text-input"
+                  type="text"
+                  placeholder="预设名称，如 TS NQ"
+                  style="padding:7px 10px;font-size:13px"
+                />
+                <button id="btn-save-fee-preset" type="button" class="btn btn-primary btn-sm">保存</button>
+                <button id="btn-cancel-fee-preset" type="button" class="btn btn-ghost">取消</button>
+              </div>
+            </div>
+
+            <div class="liq-result-grid">
+              <button id="card-copy-liq-pts" type="button" class="output-card liq-result-card">
+                <div class="output-top">
+                  <span class="output-label">距离爆仓点数</span>
+                  <span class="copy-hint">点此复制</span>
+                </div>
+                <div id="out-liq-pts" class="output-value text-amber">—</div>
+                <div id="out-liq-pts-sub" class="output-meta">输入余额自动计算</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: 进度看板（多号进度管理 + 日盈打卡） ==================== -->
+      <section id="tab-board" class="tab-panel" aria-label="进度看板">
+        <div class="board-top-bar">
+          <div id="board-filter-pills" class="board-filter-pills" role="tablist" aria-label="按阶段筛选账号">
+            <button type="button" class="board-filter-pill active" data-board-filter="all">全部</button>
+            <button type="button" class="board-filter-pill" data-board-filter="exam">考试中</button>
+            <button type="button" class="board-filter-pill" data-board-filter="payout">出金冲目标</button>
+            <button type="button" class="board-filter-pill" data-board-filter="daily">刷日盈</button>
+            <button type="button" class="board-filter-pill" data-board-filter="done">已出金</button>
+          </div>
+          <button id="btn-open-board-add" type="button" class="btn btn-primary btn-sm">
+            + 添加账号
+          </button>
+        </div>
+
+        <!-- 折叠的新建账号面板（支持单个或批量创建） -->
+        <div id="board-add-panel" class="panel board-add-panel hidden">
+          <div class="panel-header">
+            <h2 class="panel-title">添加追踪账号</h2>
+            <button id="btn-board-cancel" type="button" class="btn btn-ghost">取消</button>
+          </div>
+          <div class="board-add-grid">
+            <div class="field board-add-wide">
+              <label for="board-add-plan" class="field-label">所属计划</label>
+              <select id="board-add-plan" class="select-control"></select>
+            </div>
+            <div class="field">
+              <label for="board-add-name" class="field-label">账号名称 / 前缀</label>
+              <input
+                id="board-add-name"
+                class="input-control text-input"
+                type="text"
+                placeholder="如 BF 或 TS-A"
+              />
+            </div>
+            <div class="field">
+              <label for="board-add-count" class="field-label">批量数量</label>
+              <input
+                id="board-add-count"
+                class="input-control"
+                type="number"
+                step="1"
+                min="1"
+                max="20"
+                value="1"
+              />
+            </div>
+            <div class="field">
+              <label for="board-add-stage" class="field-label">起始阶段</label>
+              <select id="board-add-stage" class="select-control">
+                <option value="exam">考试中</option>
+                <option value="payout">出金冲目标</option>
+                <option value="daily">刷日盈</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="board-add-daily-days" class="field-label">日盈打卡格数</label>
+              <input
+                id="board-add-daily-days"
+                class="input-control"
+                type="number"
+                step="1"
+                min="1"
+                max="15"
+                value="5"
+              />
+            </div>
+          </div>
+          <div class="board-add-actions">
+            <button id="btn-board-create" type="button" class="pf-btn-gold">
+              确认添加
+            </button>
+          </div>
+        </div>
+
+        <!-- 空状态引导 -->
+        <div id="board-empty" class="empty-guide-card hidden">
+          <h2 class="empty-guide-title">还没有追踪中的账号</h2>
+          <p class="empty-guide-desc">
+            添加正在打的考试号或出金号（支持一次批量建 5 个号），一眼看清每个号处于哪一阶段、日盈打卡进度与下一轮 CFD 建议手数
+          </p>
+          <div class="empty-guide-actions">
+            <button id="btn-board-empty-add" type="button" class="btn btn-primary">
+              + 添加第一个账号
+            </button>
+          </div>
+        </div>
+
+        <!-- 账号进度卡片列表 -->
+        <div id="board-list" class="board-list"></div>
+      </section>
+
+      <!-- ==================== TAB 4: 计划预览（全流程滚存表 + 已存计划管理） ==================== -->
+      <section id="tab-preview" class="tab-panel" aria-label="计划预览">
+        <div id="plan-tabs-bar" class="plan-tabs-bar" role="tablist" aria-label="已存计划列表"></div>
+
+        <div class="plan-actions-row">
+          <div class="plan-actions-group">
+            <button id="btn-edit-in-card" type="button" class="btn btn-primary btn-sm">
+              在「对冲计划」中编辑
+            </button>
+            <button id="btn-duplicate-plan" type="button" class="btn btn-sm">复制</button>
+            <button id="btn-toggle-editor" type="button" class="btn btn-sm">高级单轮微调</button>
+          </div>
+          <div class="plan-actions-group">
+            <button id="btn-delete-plan" type="button" class="btn btn-danger btn-sm hidden">
+              删除
+            </button>
+            <button id="btn-reset-builtins" type="button" class="btn btn-ghost">恢复内置基准</button>
+          </div>
+        </div>
+
+        <!-- 空白草稿引导（预览空白草稿时显示） -->
+        <div id="preview-empty-guide" class="empty-guide-card hidden">
+          <h2 class="empty-guide-title">当前草稿尚未填写完成</h2>
+          <p class="empty-guide-desc">
+            回到「对冲计划」填完买号价、通过需要与最大回撤即可实时生成全流程滚存明细表，或点击上方选择已存计划预览
+          </p>
+          <div class="empty-guide-actions">
+            <button id="btn-preview-go-plan" type="button" class="btn btn-primary">
+              去「对冲计划」填写 →
+            </button>
+          </div>
+        </div>
+
+        <div id="preview-content">
+          <div id="plan-kpi-strip" class="kpi-strip"></div>
+
+          <!-- 折叠的高级单轮微调编辑器（极端特殊平台备用） -->
+          <div id="plan-editor-panel" class="panel editor-panel hidden">
+            <div class="panel-header">
+              <h2 class="panel-title">高级单轮微调（自动保存）</h2>
+              <button id="btn-close-editor" type="button" class="btn btn-ghost">收起</button>
+            </div>
+
+            <div class="editor-grid">
+              <div class="field">
+                <label for="edit-plan-name" class="field-label">计划名称</label>
+                <input id="edit-plan-name" class="input-control text-input" type="text" />
+              </div>
+              <div class="field">
+                <label for="edit-plan-tag" class="field-label">备注标签</label>
+                <input id="edit-plan-tag" class="input-control text-input" type="text" />
+              </div>
+              <div class="field">
+                <label for="edit-buy-price" class="field-label">买号总原价 ($)</label>
+                <input id="edit-buy-price" class="input-control" type="number" step="0.01" min="0" />
+              </div>
+              <div class="field">
+                <label for="edit-discount" class="field-label">折扣 (%)</label>
+                <input id="edit-discount" class="input-control" type="number" step="0.5" min="0" max="100" />
+              </div>
+              <div class="field">
+                <label for="edit-pack-count" class="field-label">打包号数</label>
+                <input id="edit-pack-count" class="input-control" type="number" step="1" min="1" />
+              </div>
+              <div class="field">
+                <label for="edit-activation-fee" class="field-label">单号激活费 ($)</label>
+                <input id="edit-activation-fee" class="input-control" type="number" step="1" min="0" />
+              </div>
+              <div class="field">
+                <label for="edit-reset-count" class="field-label">出金重置次数</label>
+                <input id="edit-reset-count" class="input-control" type="number" step="1" min="0" />
+              </div>
+              <div class="field">
+                <label for="edit-reset-fee" class="field-label">单次重置费 ($)</label>
+                <input id="edit-reset-fee" class="input-control" type="number" step="0.01" min="0" />
+              </div>
+            </div>
+
+            <div class="panel-header" style="margin-top: 4px">
+              <h3 class="panel-title">轮次明细</h3>
+              <span class="entry-hint">考试/出金默认点差 1.5 · 日盈默认点差 1.0</span>
+            </div>
+            <div id="round-editor-list" class="round-editor-list"></div>
+
+            <div class="add-round-bar">
+              <button type="button" class="btn btn-sm" data-add-stage="exam">+ 添加考试轮</button>
+              <button type="button" class="btn btn-sm" data-add-stage="payout">+ 添加出金目标</button>
+              <button type="button" class="btn btn-sm" data-add-stage="daily">+ 添加日盈日</button>
+            </div>
+          </div>
+
+          <!-- 全流程滚存明细表 -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">全流程滚存明细（点任意轮次直接进「计算模式」）</h2>
+              <label class="checkbox-inline">
+                <input id="toggle-tick-buffer-plans" type="checkbox" checked />
+                <span>含 1 tick 缓冲</span>
+              </label>
+            </div>
+            <div id="schedule-list" class="schedule-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部四 Tab 导航：对冲计划 | 计算模式 | 进度看板 | 计划预览 -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <div class="bottom-nav-inner">
+        <button id="nav-plan" type="button" class="nav-btn active" data-tab="plan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="3" width="16" height="18" rx="2.5" />
+            <line x1="8" y1="8" x2="16" y2="8" />
+            <line x1="8" y1="12.5" x2="16" y2="12.5" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+          <span>对冲计划</span>
+        </button>
+        <button id="nav-calc" type="button" class="nav-btn" data-tab="calc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="2" width="16" height="20" rx="2.5" />
+            <line x1="8" y1="6" x2="16" y2="6" />
+            <line x1="8" y1="11" x2="10" y2="11" />
+            <line x1="14" y1="11" x2="16" y2="11" />
+            <line x1="8" y1="15" x2="10" y2="15" />
+            <line x1="14" y1="15" x2="16" y2="15" />
+            <line x1="8" y1="19" x2="16" y2="19" />
+          </svg>
+          <span>计算模式</span>
+        </button>
+        <button id="nav-board" type="button" class="nav-btn" data-tab="board">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <path d="M14 17.5l2.2 2.2 4.3-4.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>进度看板</span>
+        </button>
+        <button id="nav-preview" type="button" class="nav-btn" data-tab="preview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="9" y1="10" x2="9" y2="20" />
+          </svg>
+          <span>计划预览</span>
+        </button>
+      </div>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./app.js?v=14"></script>
+  </body>
+</html>
