@@ -14,18 +14,24 @@ import {
   generatePlanFromSpec,
   formatMoney,
   formatNum,
-} from './engine.js?v=16';
+} from './engine.js?v=17';
 import {
   STORAGE_KEY,
   PREFS_KEY,
   createBlankSpec,
   createBuiltinPlans,
-} from './presets.js?v=16';
+  createTopstepCopyPlan,
+} from './presets.js?v=17';
 
 const DRAFT_SPEC_KEY = 'pf_cfd_draft_spec_v1';
 const LEGS_KEY = 'pf_cfd_hedge_legs_v2';
 const FEE_PRESETS_KEY = 'pf_cfd_fee_presets_v1';
 const ACCOUNTS_KEY = 'pf_cfd_accounts_v1';
+const LEGACY_TS_COPY_IDS = ['preset-topstep-150k-2x', 'preset-topstep-150k-3x'];
+
+function normalizeTopstepPlanId(id) {
+  return LEGACY_TS_COPY_IDS.includes(id) ? 'preset-topstep-150k' : id;
+}
 
 // ==================== Storage Helpers ====================
 
@@ -34,7 +40,12 @@ function loadAccounts() {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        return parsed.map((a) => ({
+          ...a,
+          planId: normalizeTopstepPlanId(a.planId),
+        }));
+      }
     }
   } catch {
     // ignore storage errors
@@ -77,10 +88,15 @@ function loadPlans() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const existingIds = new Set(parsed.map((p) => p.id));
+        // 清理旧版本拆分的 2x/3x 独立计划，统一归并到 preset-topstep-150k
+        const cleaned = parsed.filter((p) => !LEGACY_TS_COPY_IDS.includes(p.id));
+        const existingIds = new Set(cleaned.map((p) => p.id));
         const missingBuiltins = builtins.filter((b) => !existingIds.has(b.id));
-        const migrated = parsed.map((p) => {
+        const migrated = cleaned.map((p) => {
           const matchedBuiltin = builtins.find((b) => b.id === p.id);
+          if (p.id === 'preset-topstep-150k' && matchedBuiltin) {
+            return matchedBuiltin;
+          }
           let spec = p.spec || matchedBuiltin?.spec || extractSpecFromPlan(p);
           if (
             p.id === 'preset-boxcarflex-50k' &&
@@ -245,26 +261,28 @@ function extractSpecFromPlan(plan) {
 
 const savedPrefs = loadPrefs();
 const loadedPlans = loadPlans();
+const normalizedSavedActiveSource = normalizeTopstepPlanId(savedPrefs.activeSource);
+const normalizedSavedCalcPlanId = normalizeTopstepPlanId(savedPrefs.calcPlanId);
+
 const initialSource =
-  savedPrefs.activeSource &&
-  (savedPrefs.activeSource === '__draft__' || loadedPlans.some((p) => p.id === savedPrefs.activeSource))
-    ? savedPrefs.activeSource
+  normalizedSavedActiveSource &&
+  (normalizedSavedActiveSource === '__draft__' ||
+    loadedPlans.some((p) => p.id === normalizedSavedActiveSource))
+    ? normalizedSavedActiveSource
     : '__draft__';
 
-const TOPSTEP_COPY_IDS = ['preset-topstep-150k', 'preset-topstep-150k-2x', 'preset-topstep-150k-3x'];
+const initialTopstepCopyCount =
+  savedPrefs.topstepCopyCount === 3 || savedPrefs.calcPlanId === 'preset-topstep-150k-3x' ? 3 : 2;
 
 const initialCalcPlanId =
-  !savedPrefs.tsCopyDefaultMigrated &&
-  (!savedPrefs.calcPlanId || savedPrefs.calcPlanId === 'preset-topstep-150k')
-    ? 'preset-topstep-150k-2x'
-    : savedPrefs.calcPlanId &&
-        (savedPrefs.calcPlanId === '__draft__' ||
-          loadedPlans.some((p) => p.id === savedPrefs.calcPlanId))
-      ? savedPrefs.calcPlanId
-      : 'preset-topstep-150k-2x';
+  normalizedSavedCalcPlanId &&
+  (normalizedSavedCalcPlanId === '__draft__' ||
+    loadedPlans.some((p) => p.id === normalizedSavedCalcPlanId))
+    ? normalizedSavedCalcPlanId
+    : 'preset-topstep-150k';
 
 const state = {
-  activeTab: 'plan', // 'plan' | 'calc' | 'preview'
+  activeTab: 'plan', // 'plan' | 'calc' | 'board' | 'preview'
   plans: loadedPlans,
   activeSource: initialSource, // Tab 1 对冲计划独立状态：'__draft__' or plan.id
   draftSpec: loadDraftSpec(),
@@ -276,10 +294,13 @@ const state = {
     spread: false,
   },
 
-  // Tab 2: 计算模式 (独立选计划，默认 Topstep 2号复制)
+  // Topstep 150K 同一平台内复制模式（2 = 两号复制，3 = 三号复制，默认两号复制）
+  topstepCopyCount: initialTopstepCopyCount,
+
+  // Tab 2: 计算模式 (独立选计划，默认 Topstep 150K)
   calcPlanId: initialCalcPlanId,
   calcMode: savedPrefs.calcMode === 'daily' ? 'daily' : 'round', // 'round' | 'daily'
-  selectedRoundId: savedPrefs.selectedRoundId || '',
+  selectedRoundId: String(savedPrefs.selectedRoundId || '').replace(/^ts(?:2x|3x)-/, 'ts-'),
   direction: savedPrefs.direction === 'long' ? 'long' : 'short',
   entryPrice: savedPrefs.entryPrice || '',
   tickBufferEnabled: savedPrefs.tickBufferEnabled !== undefined ? Boolean(savedPrefs.tickBufferEnabled) : true,
@@ -477,6 +498,7 @@ const el = {
   previewEmptyGuide: document.getElementById('preview-empty-guide'),
   btnPreviewGoPlan: document.getElementById('btn-preview-go-plan'),
   previewContent: document.getElementById('preview-content'),
+  previewTsCopyBar: document.getElementById('preview-ts-copy-bar'),
   planKpiStrip: document.getElementById('plan-kpi-strip'),
   planEditorPanel: document.getElementById('plan-editor-panel'),
   btnCloseEditor: document.getElementById('btn-close-editor'),
@@ -550,7 +572,7 @@ function persistPrefs() {
   savePrefs({
     activeSource: state.activeSource,
     calcPlanId: state.calcPlanId,
-    tsCopyDefaultMigrated: true,
+    topstepCopyCount: state.topstepCopyCount,
     calcMode: state.calcMode,
     selectedRoundId: state.selectedRoundId,
     direction: state.direction,
@@ -572,7 +594,7 @@ function getActiveCardSpec() {
   if (state.activeSource === '__draft__') {
     return state.draftSpec;
   }
-  const plan = getPlanById(state.activeSource);
+  const plan = resolvePlanForSource(state.activeSource);
   if (!plan) return state.draftSpec;
   return plan.spec || extractSpecFromPlan(plan);
 }
@@ -585,6 +607,9 @@ function resolvePlanForSource(sourceId) {
   if (sourceId === '__draft__') {
     if (!isSpecReady(state.draftSpec)) return null;
     return generatePlanFromSpec({ ...state.draftSpec, planId: '__draft__' });
+  }
+  if (sourceId === 'preset-topstep-150k') {
+    return createTopstepCopyPlan(state.topstepCopyCount);
   }
   return getPlanById(sourceId);
 }
@@ -1086,8 +1111,12 @@ function renderCalcPlanSelect() {
   if (builtinPlans.length > 0) {
     opts.push('<optgroup label="内置主力模板">');
     builtinPlans.forEach((p) => {
+      const label =
+        p.id === 'preset-topstep-150k'
+          ? p.name
+          : `${p.name}${p.tag ? ` · ${p.tag}` : ''}`;
       opts.push(
-        `<option value="${escapeHtml(p.id)}" ${state.calcPlanId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}${p.tag ? ` · ${escapeHtml(p.tag)}` : ''}</option>`
+        `<option value="${escapeHtml(p.id)}" ${state.calcPlanId === p.id ? 'selected' : ''}>${escapeHtml(label)}</option>`
       );
     });
     opts.push('</optgroup>');
@@ -1109,11 +1138,11 @@ function renderCalcModeBar() {
   renderCalcPlanSelect();
   const plan = resolvePlanForSource(state.calcPlanId);
 
-  const isTopstepCopy = TOPSTEP_COPY_IDS.includes(state.calcPlanId);
+  const isTopstepCopy = state.calcPlanId === 'preset-topstep-150k';
   el.calcTsCopySwitch.classList.toggle('hidden', !isTopstepCopy);
   if (isTopstepCopy) {
     el.calcTsCopySwitch.querySelectorAll('.ts-copy-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tsPlan === state.calcPlanId);
+      btn.classList.toggle('active', Number(btn.dataset.tsCopy) === state.topstepCopyCount);
     });
   }
 
@@ -1216,7 +1245,8 @@ function renderOrderOutputs() {
   const roundStage = matchedRound?.stage || state.calcParams.stage || 'exam';
   const pfPosText = matchedRound ? ` · ${matchedRound.qty} ${matchedRound.contract}` : '';
   if (copyCount > 1) {
-    el.outLotsAcctHint.textContent = `对应 ${copyCount} 个账号（全程复制${pfPosText}）`;
+    const copyModeText = copyCount === 3 ? '三号复制' : '两号复制';
+    el.outLotsAcctHint.textContent = `对应 ${copyCount} 个账号（${copyModeText}${pfPosText}）`;
   } else if (packCount > 1 && roundStage === 'exam') {
     el.outLotsAcctHint.textContent = `对应 ${packCount} 个账号（跟单合计${pfPosText}）`;
   } else if (packCount > 1) {
@@ -1425,10 +1455,14 @@ function renderPreviewTab(skipEditorDom = false) {
   }
 
   state.plans.forEach((p) => {
+    const pillTag =
+      p.id === 'preset-topstep-150k'
+        ? '两号 / 三号复制'
+        : p.tag || (p.isBuiltin ? '内置基准' : '自定义');
     pills.push(`
       <button type="button" class="plan-pill ${state.previewSource === p.id ? 'active' : ''}" data-preview-source="${escapeHtml(p.id)}">
         <span class="plan-pill-name">${escapeHtml(p.name)}</span>
-        <span class="plan-pill-tag">${escapeHtml(p.tag || (p.isBuiltin ? '内置基准' : '自定义'))}</span>
+        <span class="plan-pill-tag">${escapeHtml(pillTag)}</span>
       </button>
     `);
   });
@@ -1453,6 +1487,32 @@ function renderPreviewTab(skipEditorDom = false) {
   el.previewEmptyGuide.classList.add('hidden');
   el.previewContent.classList.remove('hidden');
 
+  // Topstep 150K 同一页面内切换「两号复制 / 三号复制」并直观展示总成本对比
+  const isTopstepPreview = state.previewSource === 'preset-topstep-150k';
+  el.previewTsCopyBar.classList.toggle('hidden', !isTopstepPreview);
+  if (isTopstepPreview) {
+    const copyOptions = [2, 3].map((n) => {
+      const variant = createTopstepCopyPlan(n);
+      const vSched = calculatePlanSchedule(variant, {
+        tickBufferEnabled: state.tickBufferEnabled,
+      });
+      const perAcc = round2(vSched.finalCost / n);
+      const isAct = state.topstepCopyCount === n;
+      return `
+        <button type="button" class="preview-copy-opt ${isAct ? 'active' : ''}" data-ts-copy="${n}">
+          <div class="preview-copy-head">
+            <span class="preview-copy-title">${n === 3 ? '三号复制' : '两号复制'}</span>
+            <span class="preview-copy-pos">${3 * n} NQ / ${3 * n} MNQ</span>
+          </div>
+          <div class="preview-copy-cost">总成本 ${formatMoney(vSched.finalCost)} · 均摊 ${formatMoney(perAcc)}/号</div>
+        </button>
+      `;
+    });
+    el.previewTsCopyBar.innerHTML = copyOptions.join('');
+  } else {
+    el.previewTsCopyBar.innerHTML = '';
+  }
+
   const schedule = calculatePlanSchedule(activePlan, {
     tickBufferEnabled: state.tickBufferEnabled,
   });
@@ -1472,8 +1532,10 @@ function renderPreviewTab(skipEditorDom = false) {
     startSub = `拿号 ${formatMoney(schedule.singlePassCost)} + 激活 ${formatMoney(schedule.activationFee)}`;
   }
 
+  const copyCount = Math.max(1, Math.round(Number(activePlan.copyCount) || 1));
   const payoutRow = schedule.rows.find((r) => r.stage === 'payout');
-  const hasDailyRows = schedule.rows.some((r) => r.stage === 'daily');
+  const firstDailyRow = schedule.rows.find((r) => r.stage === 'daily');
+  const hasDailyRows = Boolean(firstDailyRow);
   const payoutEndCost = payoutRow ? payoutRow.nextCumulativeCost : schedule.finalCost;
   const ratioBal = payoutRow && payoutRow.endBalance > 0 ? payoutRow.endBalance : activePlan.initialFundedBalance || Number(activePlan.spec?.drawdown) || 0;
   const ratioSpread =
@@ -1488,11 +1550,28 @@ function renderPreviewTab(skipEditorDom = false) {
     tickBufferEnabled: state.tickBufferEnabled,
   });
 
+  const dailyKpiLabel =
+    copyCount > 1 && firstDailyRow
+      ? `${firstDailyRow.qty} ${firstDailyRow.contract} 日盈配比`
+      : '3 MNQ 日盈配比';
+  const dailyKpiVal =
+    copyCount > 1 && firstDailyRow
+      ? `${formatNum(firstDailyRow.effectiveLots, 1)} NAS`
+      : dailyRatio.valid
+        ? `${formatNum(dailyRatio.lots, 1)} NAS`
+        : '—';
+  const dailyKpiSub =
+    copyCount > 1 && firstDailyRow
+      ? `爆仓 ${formatNum(firstDailyRow.pfSlPts, 2)} 点 · 27点约 +${formatMoney(round2(firstDailyRow.effectiveLots * (firstDailyRow.pfTpPts + firstDailyRow.spread)))}/天`
+      : dailyRatio.valid
+        ? `爆仓 ${formatNum(dailyRatio.slPts, 2)} 点 · 27点约 +${formatMoney(dailyRatio.dailyCfdCost)}/天`
+        : '按实际出金目标核算';
+
   el.planKpiStrip.innerHTML = `
     <div class="kpi-card">
       <div class="kpi-label">买号净成本</div>
       <div class="kpi-value">${formatMoney(schedule.netBuyCost)}</div>
-      <div class="kpi-sub">${schedule.packCount > 1 ? `单号 ${formatMoney(schedule.singleNetBuyCost)} × ${schedule.packCount}` : `原价 ${formatMoney(activePlan.buyPrice)}`}</div>
+      <div class="kpi-sub">${copyCount > 1 ? `单号 ${formatMoney(round2(schedule.netBuyCost / copyCount))} × ${copyCount}` : schedule.packCount > 1 ? `单号 ${formatMoney(schedule.singleNetBuyCost)} × ${schedule.packCount}` : `原价 ${formatMoney(activePlan.buyPrice)}`}</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">${startLabel}</div>
@@ -1505,9 +1584,9 @@ function renderPreviewTab(skipEditorDom = false) {
       <div class="kpi-sub">${payoutRow ? `打成目标 ${formatMoney(payoutRow.nextCumulativeCost)} · ${schedule.rows.length} 轮` : `共 ${schedule.rows.length} 轮推进`}</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">3 MNQ 日盈配比</div>
-      <div class="kpi-value text-emerald">${dailyRatio.valid ? `${formatNum(dailyRatio.lots, 1)} NAS` : '—'}</div>
-      <div class="kpi-sub">${dailyRatio.valid ? `爆仓 ${formatNum(dailyRatio.slPts, 2)} 点 · 27点约 +${formatMoney(dailyRatio.dailyCfdCost)}/天` : '按实际出金目标核算'}</div>
+      <div class="kpi-label">${dailyKpiLabel}</div>
+      <div class="kpi-value text-emerald">${dailyKpiVal}</div>
+      <div class="kpi-sub">${dailyKpiSub}</div>
     </div>
   `;
 
@@ -2337,25 +2416,30 @@ el.calcPlanSelect.addEventListener('change', (e) => {
   renderCalcTab();
 });
 
-el.calcTsCopySwitch.addEventListener('click', (e) => {
-  const btn = e.target.closest('.ts-copy-btn[data-ts-plan]');
-  if (!btn) return;
-  const targetPlanId = btn.dataset.tsPlan;
-  if (targetPlanId === state.calcPlanId || !getPlanById(targetPlanId)) return;
-
-  // 尽量保持当前所在阶段（例如都在 考试 Day 2 或 出金冲目标）
-  const prevRoundSuffix = String(state.selectedRoundId || '').replace(/^ts(?:2x|3x)?-/, '');
-  const targetPlan = getPlanById(targetPlanId);
-  const matchedTargetRound = prevRoundSuffix
-    ? targetPlan.rounds.find((r) => r.id.endsWith(`-${prevRoundSuffix}`))
-    : null;
-
-  state.calcPlanId = targetPlanId;
-  state.selectedRoundId = matchedTargetRound ? matchedTargetRound.id : '';
+function setTopstepCopyCount(count) {
+  const nextCount = Number(count) === 3 ? 3 : 2;
+  if (nextCount === state.topstepCopyCount) return;
+  state.topstepCopyCount = nextCount;
   state.isCustomOverride = false;
-  syncCalculatorFromActive(true);
+  if (state.calcPlanId === 'preset-topstep-150k') {
+    syncCalculatorFromActive(true);
+  }
   persistPrefs();
-  renderCalcTab();
+  if (state.activeTab === 'calc') renderCalcTab();
+  if (state.activeTab === 'preview') renderPreviewTab();
+  if (state.activeTab === 'board') renderBoardTab();
+}
+
+el.calcTsCopySwitch.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ts-copy]');
+  if (!btn) return;
+  setTopstepCopyCount(btn.dataset.tsCopy);
+});
+
+el.previewTsCopyBar.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ts-copy]');
+  if (!btn) return;
+  setTopstepCopyCount(btn.dataset.tsCopy);
 });
 
 el.calcModePills.addEventListener('click', (e) => {

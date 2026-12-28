@@ -15,10 +15,10 @@
       content="Prop Firm × CFD 对冲计划测算、实盘挂单与日盈计算终端，支持手机与电脑即开即用。"
     />
     <title>PF × CFD 对冲终端</title>
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" href="./icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=16" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/styles.css?v=17" />
   </head>
   <body>
     <header class="app-header">
@@ -50,7 +50,7 @@
         <div class="header-meta">
           <a
             id="btn-download-offline"
-            href="./pf-cfd-hedge-offline.html"
+            href="/download/pf-cfd-hedge-offline.html"
             download="pf-cfd-hedge-offline.html"
             class="spec-pill offline-dl-link"
             title="下载纯离线单文件 HTML，可直接发给大陆朋友免 VPN 打开"
@@ -533,10 +533,9 @@
                 class="select-control"
                 aria-label="选择计算模式使用的计划"
               ></select>
-              <div id="calc-ts-copy-switch" class="ts-copy-switch hidden" role="group" aria-label="切换 Topstep 复制号数">
-                <button type="button" class="ts-copy-btn" data-ts-plan="preset-topstep-150k">1号</button>
-                <button type="button" class="ts-copy-btn active" data-ts-plan="preset-topstep-150k-2x">2号</button>
-                <button type="button" class="ts-copy-btn" data-ts-plan="preset-topstep-150k-3x">3号</button>
+              <div id="calc-ts-copy-switch" class="ts-copy-switch hidden" role="group" aria-label="切换 Topstep 复制模式">
+                <button type="button" class="ts-copy-btn active" data-ts-copy="2">两号复制</button>
+                <button type="button" class="ts-copy-btn" data-ts-copy="3">三号复制</button>
               </div>
               <button id="calc-reset-override" type="button" class="btn btn-ghost hidden">
                 恢复默认
@@ -951,6 +950,7 @@
         </div>
 
         <div id="preview-content">
+          <div id="preview-ts-copy-bar" class="preview-copy-bar hidden" role="group" aria-label="切换 Topstep 复制模式"></div>
           <div id="plan-kpi-strip" class="kpi-strip"></div>
 
           <!-- 折叠的高级单轮微调编辑器（极端特殊平台备用） -->
@@ -1069,6 +1069,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./app.js?v=16"></script>
+    <script type="module" src="/app.js?v=17"></script>
   </body>
 </html>

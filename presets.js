@@ -33,22 +33,18 @@ export function createBlankSpec() {
   };
 }
 
-function createTopstepCopyPlan(n) {
-  const isSingle = n === 1;
-  const id = isSingle ? 'preset-topstep-150k' : `preset-topstep-150k-${n}x`;
-  const name = isSingle ? 'Topstep 150K · 单号' : `Topstep 150K · ${n}号复制`;
-  const tag = isSingle
-    ? '含 2 次 $829 重置'
-    : `全程复制 · 含 2 次 $${(829 * n).toLocaleString('en-US')} 重置`;
-  const prefix = isSingle ? 'ts' : `ts${n}x`;
+export function createTopstepCopyPlan(copyCount = 2) {
+  const n = copyCount === 3 ? 3 : 2;
+  const modeLabel = n === 3 ? '三号复制' : '两号复制';
   const targetBal = 9400 * n;
   const targetLabel = `$${targetBal.toLocaleString('en-US')}`;
 
   return {
-    id,
-    name,
-    tag,
+    id: 'preset-topstep-150k',
+    name: 'Topstep 150K',
+    tag: `${modeLabel} · 含 2 次 $${(829 * n).toLocaleString('en-US')} 重置`,
     isBuiltin: true,
+    copyModes: [2, 3],
     copyCount: n,
     buyPrice: 229 * n,
     discountPct: 0,
@@ -58,7 +54,7 @@ function createTopstepCopyPlan(n) {
     resetFee: 829 * n,
     initialFundedBalance: 0,
     spec: {
-      name,
+      name: `Topstep 150K · ${modeLabel}`,
       buyPrice: 229,
       discountPct: 0,
       packCount: n,
@@ -79,7 +75,7 @@ function createTopstepCopyPlan(n) {
     },
     rounds: [
       {
-        id: `${prefix}-exam-1`,
+        id: 'ts-exam-1',
         label: '考试 Day 1',
         stage: 'exam',
         contract: 'NQ',
@@ -90,7 +86,7 @@ function createTopstepCopyPlan(n) {
         autoBalanceSl: false,
       },
       {
-        id: `${prefix}-exam-2`,
+        id: 'ts-exam-2',
         label: '考试 Day 2',
         stage: 'exam',
         contract: 'NQ',
@@ -101,7 +97,7 @@ function createTopstepCopyPlan(n) {
         autoBalanceSl: false,
       },
       {
-        id: `${prefix}-payout`,
+        id: 'ts-payout',
         label: `出金冲 ${targetLabel}`,
         stage: 'payout',
         contract: 'NQ',
@@ -113,7 +109,7 @@ function createTopstepCopyPlan(n) {
         targetBalanceAfter: targetBal,
       },
       {
-        id: `${prefix}-daily-1`,
+        id: 'ts-daily-1',
         label: '日盈 Day 1',
         stage: 'daily',
         contract: 'MNQ',
@@ -125,7 +121,7 @@ function createTopstepCopyPlan(n) {
         dailyNetProfit: 159 * n,
       },
       {
-        id: `${prefix}-daily-2`,
+        id: 'ts-daily-2',
         label: '日盈 Day 2',
         stage: 'daily',
         contract: 'MNQ',
@@ -137,7 +133,7 @@ function createTopstepCopyPlan(n) {
         dailyNetProfit: 159 * n,
       },
       {
-        id: `${prefix}-daily-3`,
+        id: 'ts-daily-3',
         label: '日盈 Day 3',
         stage: 'daily',
         contract: 'MNQ',
@@ -149,7 +145,7 @@ function createTopstepCopyPlan(n) {
         dailyNetProfit: 159 * n,
       },
       {
-        id: `${prefix}-daily-4`,
+        id: 'ts-daily-4',
         label: '日盈 Day 4',
         stage: 'daily',
         contract: 'MNQ',
@@ -167,8 +163,6 @@ function createTopstepCopyPlan(n) {
 export function createBuiltinPlans() {
   return [
     createTopstepCopyPlan(2),
-    createTopstepCopyPlan(3),
-    createTopstepCopyPlan(1),
     {
       id: 'preset-boxcarflex-50k',
       name: 'BoxcarFlex 50K',
